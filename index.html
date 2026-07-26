@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>単身赴任費 帳簿</title>
+<style>
+  :root {
+    --paper: #F5F1E6;
+    --ink: #1D2B3A;
+    --ink-muted: #5B6675;
+    --gold: #D4AF6A;
+    --gold-dark: #B8935F;
+    --red: #A6323F;
+    --green: #3F6E52;
+    --stay: #8C96A6;
+    --white: #FFFFFF;
+    --border: rgba(29,43,58,0.12);
+    --border-soft: rgba(29,43,58,0.08);
+    --chip-bg: rgba(29,43,58,0.06);
+    --card-soft: rgba(255,255,255,0.6);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 20px; }
+  header.app-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 40px; height: 40px; border-radius: 999px; background: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .brand h1 { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.2; }
+  .brand p { font-size: 12px; color: var(--ink-muted); margin: 2px 0 0; }
+  button { font-family: inherit; cursor: pointer; }
+  .icon-btn { display: flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 999px; padding: 6px 12px; border: 1px solid var(--border); background: var(--white); color: var(--ink-muted); }
+
+  .month-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 10px; }
+  .round-btn { width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--border); background: var(--white); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .month-label { font-size: 16px; font-weight: 700; width: 120px; text-align: center; }
+
+  .sync-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 24px; }
+  .sync-btn { font-size: 12px; border-radius: 999px; padding: 6px 12px; border: 1px solid var(--border); background: var(--white); color: var(--ink); }
+  .sync-msg { font-size: 12px; color: var(--ink-muted); }
+
+  .error-box { margin-bottom: 16px; font-size: 13px; color: var(--red); background: rgba(166,50,63,0.1); border: 1px solid rgba(166,50,63,0.3); border-radius: 10px; padding: 8px 12px; }
+
+  .card { background: var(--white); border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px; margin-bottom: 24px; }
+  .card.soft { background: var(--card-soft); }
+
+  .ledger { position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(29,43,58,0.08), 0 8px 24px rgba(29,43,58,0.06); }
+  .ledger .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: linear-gradient(to bottom, var(--red), var(--gold)); }
+  .ledger-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .ledger-label { font-size: 12px; color: var(--ink-muted); margin-bottom: 4px; }
+  .budget-input-row { display: flex; align-items: baseline; gap: 4px; }
+  .budget-input-row span { font-size: 14px; color: var(--ink-muted); }
+  #budgetInput { font-size: 24px; font-weight: 700; width: 9ch; min-width: 130px; background: transparent; border: none; border-bottom: 1px dashed var(--border); outline: none; color: var(--ink); padding-bottom: 2px; font-family: inherit; }
+  .status-badge { flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; border: 2px solid var(--green); color: var(--green); }
+  .status-badge.over { border-color: var(--red); color: var(--red); }
+  .remaining-row { text-align: right; margin-bottom: 16px; }
+  .remaining-row .rlabel { font-size: 12px; color: var(--ink-muted); margin-bottom: 4px; }
+  .remaining-row .ramount { font-size: 24px; font-weight: 700; color: var(--green); }
+  .remaining-row .ramount.over { color: var(--red); }
+  .progress-track { height: 10px; border-radius: 999px; background: rgba(29,43,58,0.08); overflow: hidden; margin-bottom: 8px; }
+  .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(to right, var(--gold), var(--ink)); transition: width 0.4s; }
+  .progress-fill.over { background: var(--red); }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-muted); }
+
+  .breakdown-title { font-size: 12px; color: var(--ink-muted); margin-bottom: 10px; }
+  .breakdown-row { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 8px; }
+  .breakdown-row .cat { width: 96px; flex-shrink: 0; color: var(--ink-muted); }
+  .breakdown-row .fill { flex: 1; border-bottom: 1px dotted var(--border); transform: translateY(-4px); }
+  .breakdown-row .amt { font-weight: 500; }
+
+  .cal-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-title { font-size: 11px; font-weight: 500; color: var(--ink-muted); }
+  .cal-summary { font-size: 11px; color: var(--ink-muted); }
+  .cal-summary b { color: var(--ink); font-weight: 700; }
+  .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 2px; }
+  .cal-weekdays span { text-align: center; font-size: 9px; color: var(--ink-muted); }
+  .cal-weeks { display: flex; flex-direction: column; gap: 2px; }
+  .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 2.5rem; gap: 2px; position: relative; }
+  .band { pointer-events: none; border-radius: 999px; align-self: center; height: 22px; background: rgba(140,150,166,0.32); }
+  .day-cell { position: relative; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: transparent; border: 1px solid transparent; user-select: none; touch-action: manipulation; color: var(--ink); }
+  .day-cell.today { border-color: var(--ink); }
+  .day-cell.depart { border: 1.5px solid var(--gold-dark); }
+  .day-cell.return { border: 1.5px solid var(--green); }
+  .day-num { font-size: 10px; }
+  .day-amt { font-size: 7px; font-weight: 500; }
+  .day-amt.depart { color: var(--gold-dark); }
+  .day-amt.return { color: var(--green); }
+  .cal-legend { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 10px; color: var(--ink-muted); flex-wrap: wrap; }
+  .cal-legend .dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .cal-legend .bar { width: 12px; height: 6px; border-radius: 999px; display: inline-block; margin-right: 4px; vertical-align: middle; background: rgba(140,150,166,0.5); }
+  .cal-hint { font-size: 10px; color: var(--ink-muted); margin-top: 6px; }
+
+  .form-title { font-size: 12px; color: var(--ink-muted); margin-bottom: 10px; font-weight: 500; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--ink-muted); margin-bottom: 3px; }
+  .field input, .field select { width: 100%; font-size: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--white); color: var(--ink); font-family: inherit; }
+  .submit-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; border: none; border-radius: 8px; padding: 12px; }
+
+  .expense-list { border-radius: 16px; overflow: hidden; }
+  .expense-list-title { font-size: 12px; color: var(--ink-muted); padding: 16px 20px 4px; }
+  .expense-empty { text-align: center; font-size: 14px; color: var(--ink-muted); padding: 40px 20px; }
+  .expense-row { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border-soft); }
+  .expense-row:first-child { border-top: none; }
+  .expense-row .edate { font-size: 11px; color: var(--ink-muted); width: 46px; flex-shrink: 0; }
+  .expense-row .echip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--chip-bg); color: var(--ink); flex-shrink: 0; }
+  .expense-row .ememo { font-size: 13px; color: var(--ink-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .expense-row .ememo .tag { font-size: 10px; color: var(--gold-dark); margin-left: 4px; }
+  .expense-row .eamt { font-size: 13px; font-weight: 500; flex-shrink: 0; }
+  .expense-row .edel { background: none; border: none; color: var(--ink-muted); padding: 4px; flex-shrink: 0; font-size: 14px; }
+
+  .footnote { text-align: center; font-size: 11px; color: var(--ink-muted); margin-top: 24px; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(15,20,26,0.55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .modal-overlay.show { display: flex; }
+  .modal-panel { width: 100%; max-width: 380px; background: var(--white); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); max-height: 85vh; overflow-y: auto; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-soft); position: sticky; top: 0; background: var(--white); }
+  .modal-header h2 { font-size: 14px; font-weight: 700; margin: 0; }
+  .modal-close { background: none; border: none; color: var(--ink-muted); font-size: 18px; padding: 4px; }
+  .modal-body { padding: 16px 20px; }
+  .fixed-item { background: var(--paper); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .fixed-item-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .fixed-item-row:last-child { margin-bottom: 0; }
+  .fixed-item input[type=text] { flex: 1; }
+  .fixed-item select { font-size: 13px; }
+  .fixed-item .amtwrap { display: flex; align-items: center; gap: 4px; flex: 1; }
+  .fixed-item .amtwrap span { font-size: 13px; color: var(--ink-muted); }
+  .add-fixed-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--ink); border: 1px dashed var(--border); border-radius: 8px; padding: 8px; background: none; }
+  .modal-footer { padding: 16px 20px; border-top: 1px solid var(--border-soft); position: sticky; bottom: 0; background: var(--white); }
+  .save-btn { width: 100%; background: var(--ink); color: #fff; border: none; border-radius: 8px; padding: 12px; font-size: 14px; font-weight: 700; }
+  .amt-edit-input { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; }
+  .amt-edit-input span { font-size: 14px; color: var(--ink-muted); }
+  .amt-edit-input input { flex: 1; font-size: 18px; font-weight: 700; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-family: inherit; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo">👛</div>
+      <div>
+        <h1>単身赴任費 帳簿</h1>
+        <p>会津若松 出納記録</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="openFixedBtn">⚙ 固定費</button>
+  </header>
+
+  <div class="month-row">
+    <button class="round-btn" id="prevMonthBtn">‹</button>
+    <div class="month-label" id="monthLabel"></div>
+    <button class="round-btn" id="nextMonthBtn">›</button>
+  </div>
+
+  <div class="sync-row">
+    <button class="sync-btn" id="reflectFixedBtn">固定費をこの月に反映する</button>
+    <span class="sync-msg" id="syncMsg"></span>
+  </div>
+
+  <div id="errorBox" class="error-box" style="display:none;"></div>
+
+  <div class="card ledger">
+    <div class="stripe"></div>
+    <div class="ledger-top">
+      <div>
+        <div class="ledger-label">今月の支給額(予算)</div>
+        <div class="budget-input-row">
+          <span>¥</span>
+          <input id="budgetInput" type="number" inputmode="numeric" placeholder="0" />
+        </div>
+      </div>
+      <span class="status-badge" id="statusBadge">順調</span>
+    </div>
+    <div class="remaining-row">
+      <div class="rlabel">残額</div>
+      <div class="ramount" id="remainingAmt">¥0</div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="progress-meta"><span id="usedAmt">使用 ¥0</span><span id="usedPct">0%</span></div>
+  </div>
+
+  <div class="card soft" id="breakdownCard" style="display:none;">
+    <div class="breakdown-title">内訳</div>
+    <div id="breakdownRows"></div>
+  </div>
+
+  <div class="card">
+    <div class="cal-title-row">
+      <span class="cal-title">帰省カレンダー</span>
+      <span class="cal-summary">往復<b id="roundTrips">0</b>回</span>
+    </div>
+    <div class="cal-weekdays">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div class="cal-weeks" id="calWeeks"></div>
+    <div class="cal-legend">
+      <span><span class="dot" style="background:var(--gold-dark)"></span>行き</span>
+      <span><span class="dot" style="background:var(--green)"></span>帰り</span>
+      <span><span class="bar"></span>志木滞在</span>
+    </div>
+    <div class="cal-hint">空いてる日をタップ:行き→次のタップで帰り。記録済みをタップで金額編集、長押しで取消。</div>
+  </div>
+
+  <form class="card" id="expenseForm">
+    <div class="form-title">支出を記録</div>
+    <div class="form-grid">
+      <div class="field"><label>日付</label><input type="date" id="fDate" /></div>
+      <div class="field"><label>カテゴリ</label>
+        <select id="fCategory">
+          <option value="住居">住居費</option>
+          <option value="帰省">帰省交通費</option>
+          <option value="食費">食費</option>
+          <option value="光熱">光熱・通信</option>
+          <option value="日用品">日用品</option>
+          <option value="その他">その他</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>金額</label><input type="number" inputmode="numeric" min="0" id="fAmount" placeholder="0" /></div>
+      <div class="field"><label>メモ(任意)</label><input type="text" id="fMemo" placeholder="例:交通系ICチャージ" /></div>
+    </div>
+    <button type="submit" class="submit-btn">+ 記録する</button>
+  </form>
+
+  <div class="card soft expense-list">
+    <div class="expense-list-title" id="expenseCount">この月の記録(0件)</div>
+    <div id="expenseRows"></div>
+  </div>
+
+  <p class="footnote">記録はこの端末のブラウザに保存されます。固定費は毎月自動で入力され、右上の「固定費」から編集できます。</p>
+</div>
+
+<!-- Fixed items modal -->
+<div class="modal-overlay" id="fixedModal">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h2>固定費の設定</h2>
+      <button class="modal-close" id="closeFixedModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--ink-muted);margin-top:0;">毎月自動で入力される固定費です。新しい月を開いたときにここから記録されます(過去の月には反映されません)。</p>
+      <div id="fixedItemsList"></div>
+      <button class="add-fixed-btn" id="addFixedItemBtn">+ 項目を追加</button>
+    </div>
+    <div class="modal-footer"><button class="save-btn" id="saveFixedBtn">保存する</button></div>
+  </div>
+</div>
+
+<!-- Amount edit modal -->
+<div class="modal-overlay" id="amtModal">
+  <div class="modal-panel" style="max-width:320px;">
+    <div class="modal-header">
+      <h2 id="amtModalTitle">金額</h2>
+      <button class="modal-close" id="closeAmtModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="amt-edit-input"><span>¥</span><input type="number" inputmode="numeric" min="0" id="amtEditInput" /></div>
+      <button class="save-btn" id="saveAmtBtn">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CATEGORIES = [
+    { key: "住居", label: "住居費" },
+    { key: "帰省", label: "帰省交通費" },
+    { key: "食費", label: "食費" },
+    { key: "光熱", label: "光熱・通信" },
+    { key: "日用品", label: "日用品" },
+    { key: "その他", label: "その他" }
+  ];
+  var CATEGORY_LABEL = {};
+  CATEGORIES.forEach(function (c) { CATEGORY_LABEL[c.key] = c.label; });
+  var CATEGORY_DEFAULT_AMOUNT = { "帰省": 7890 };
+  var WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+
+  var DEFAULT_SETTINGS = {
+    defaultBudget: 95000,
+    fixedItems: [
+      { id: "fx-yachin", label: "家賃(共益費込み)", category: "住居", amount: 11599 },
+      { id: "fx-kanri", label: "管理費", category: "住居", amount: 450 },
+      { id: "fx-kasai", label: "火災保険", category: "住居", amount: 1000 }
+    ]
+  };
+
+  var STORAGE_PREFIX = "tanshin:month:";
+  var SETTINGS_KEY = "tanshin:settings";
+
+  // ---------- date helpers ----------
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function isoOf(y, m, d) { return y + "-" + pad2(m + 1) + "-" + pad2(d); }
+  function monthKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+  function monthLabel(key) {
+    var parts = key.split("-");
+    return parts[0] + "年" + parseInt(parts[1], 10) + "月";
+  }
+  function todayISO() {
+    var d = new Date();
+    return isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function firstOfMonthISO(key) { return key + "-01"; }
+  function lastOfMonthISO(key) {
+    var parts = key.split("-").map(Number);
+    var lastDay = new Date(parts[0], parts[1], 0).getDate();
+    return isoOf(parts[0], parts[1] - 1, lastDay);
+  }
+  function prevMonthKeyOf(key) {
+    var parts = key.split("-").map(Number);
+    var d = new Date(parts[0], parts[1] - 2, 1);
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1);
+  }
+  function addDaysISO(iso, delta) {
+    var parts = iso.split("-").map(Number);
+    var dt = new Date(parts[0], parts[1] - 1, parts[2] + delta);
+    return isoOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  }
+  function newId(prefix) {
+    return (prefix || "") + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  }
+  function yen(n) { return "¥" + Math.round(n).toLocaleString("ja-JP"); }
+
+  function buildCalendarWeeks(cursor) {
+    var y = cursor.getFullYear(), m = cursor.getMonth();
+    var firstDay = new Date(y, m, 1);
+    var daysInMonth = new Date(y, m + 1, 0).getDate();
+    var startWeekday = firstDay.getDay();
+    var cells = [];
+    for (var i = 0; i < startWeekday; i++) cells.push(null);
+    for (var d = 1; d <= daysInMonth; d++) cells.push({ day: d, iso: isoOf(y, m, d) });
+    while (cells.length % 7 !== 0) cells.push(null);
+    var weeks = [];
+    for (var i2 = 0; i2 < cells.length; i2 += 7) weeks.push(cells.slice(i2, i2 + 7));
+    return weeks;
+  }
+
+  function computeAwayDays(marksObj, monthStartIso, monthEndIso, carriedFromPrev) {
+    var entries = Object.keys(marksObj)
+      .filter(function (k) { return marksObj[k] && marksObj[k].type; })
+      .sort()
+      .map(function (k) { return [k, marksObj[k]]; });
+    var away = {};
+    var pendingDepart = carriedFromPrev ? monthStartIso : null;
+    entries.forEach(function (e) {
+      var iso = e[0], v = e[1];
+      if (v.type === "depart") {
+        pendingDepart = iso;
+      } else if (v.type === "return") {
+        if (pendingDepart) {
+          var cursor = pendingDepart;
+          while (cursor <= iso) { away[cursor] = true; cursor = addDaysISO(cursor, 1); }
+          pendingDepart = null;
+        } else {
+          away[iso] = true;
+        }
+      }
+    });
+    if (pendingDepart) {
+      var cursor2 = pendingDepart;
+      while (cursor2 <= monthEndIso) { away[cursor2] = true; cursor2 = addDaysISO(cursor2, 1); }
+    }
+    return away;
+  }
+  function endsWithUnresolvedDepart(marksObj) {
+    var entries = Object.keys(marksObj)
+      .filter(function (k) { return marksObj[k] && marksObj[k].type; })
+      .sort()
+      .map(function (k) { return marksObj[k]; });
+    var pending = null;
+    entries.forEach(function (v) {
+      if (v.type === "depart") pending = true;
+      else if (v.type === "return") pending = null;
+    });
+    return Boolean(pending);
+  }
+
+  // ---------- storage (localStorage) ----------
+  var storage = {
+    get: function (key) {
+      try {
+        var v = window.localStorage.getItem(key);
+        return v === null ? null : v;
+      } catch (e) { return null; }
+    },
+    set: function (key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+        return true;
+      } catch (e) { return false; }
+    }
+  };
+
+  function loadSettings() {
+    var raw = storage.get(SETTINGS_KEY);
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        return {
+          defaultBudget: typeof parsed.defaultBudget === "number" ? parsed.defaultBudget : DEFAULT_SETTINGS.defaultBudget,
+          fixedItems: Array.isArray(parsed.fixedItems) ? parsed.fixedItems : DEFAULT_SETTINGS.fixedItems
+        };
+      } catch (e) { /* fallthrough */ }
+    }
+    storage.set(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
+    return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  }
+  function saveSettings(s) { storage.set(SETTINGS_KEY, JSON.stringify(s)); }
+
+  function loadMonthRaw(key) {
+    var raw = storage.get(STORAGE_PREFIX + key);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return null; }
+  }
+  function saveMonth(key, data) { storage.set(STORAGE_PREFIX + key, JSON.stringify(data)); }
+
+  // ---------- app state ----------
+  var state = {
+    cursor: new Date(),
+    settings: loadSettings(),
+    budget: 0,
+    expenses: [],
+    marks: {},
+    appliedFixedIds: [],
+    carriedFromPrev: false,
+    editingIso: null
+  };
+
+  function applyFixedItems(settings, k, existingExpenses, existingAppliedIds) {
+    var newlyFixed = settings.fixedItems.filter(function (it) {
+      return Number(it.amount) > 0 && existingAppliedIds.indexOf(it.id) === -1;
+    });
+    var newEntries = newlyFixed.map(function (it) {
+      return {
+        id: newId("seed-"),
+        date: firstOfMonthISO(k),
+        category: it.category,
+        amount: Number(it.amount),
+        memo: it.label,
+        fixed: true,
+        fixedRefId: it.id
+      };
+    });
+    var nextExpenses = existingExpenses.concat(newEntries);
+    var allIds = settings.fixedItems.map(function (it) { return it.id; });
+    var nextApplied = Array.from(new Set(existingAppliedIds.concat(allIds)));
+    return { nextExpenses: nextExpenses, nextAppliedFixedIds: nextApplied, addedCount: newlyFixed.length };
+  }
+
+  function loadMonth(k) {
+    state.settings = loadSettings();
+    var data = loadMonthRaw(k);
+    var monthBudget = state.settings.defaultBudget;
+    var monthExpenses = [];
+    var existingAppliedIds = [];
+    var monthMarks = {};
+    if (data) {
+      monthBudget = typeof data.budget === "number" ? data.budget : state.settings.defaultBudget;
+      monthExpenses = Array.isArray(data.expenses) ? data.expenses : [];
+      existingAppliedIds = Array.isArray(data.appliedFixedIds) ? data.appliedFixedIds : [];
+      monthMarks = data.marks && typeof data.marks === "object" ? data.marks : {};
+    }
+    var applied = applyFixedItems(state.settings, k, monthExpenses, existingAppliedIds);
+
+    var prevData = loadMonthRaw(prevMonthKeyOf(k));
+    var prevCarried = false;
+    if (prevData) {
+      var prevMarks = prevData.marks && typeof prevData.marks === "object" ? prevData.marks : {};
+      prevCarried = endsWithUnresolvedDepart(prevMarks);
+    }
+
+    state.budget = monthBudget;
+    state.expenses = applied.nextExpenses;
+    state.appliedFixedIds = applied.nextAppliedFixedIds;
+    state.marks = monthMarks;
+    state.carriedFromPrev = prevCarried;
+
+    if (!data || applied.addedCount > 0) {
+      saveMonth(k, { budget: monthBudget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks });
+    }
+  }
+
+  function persistMonth() {
+    var k = monthKey(state.cursor);
+    saveMonth(k, { budget: state.budget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks });
+    hideError();
+  }
+
+  function showError(msg) {
+    var box = document.getElementById("errorBox");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+  function hideError() {
+    document.getElementById("errorBox").style.display = "none";
+  }
+
+  // ---------- rendering ----------
+  function render() {
+    var k = monthKey(state.cursor);
+    document.getElementById("monthLabel").textContent = monthLabel(k);
+    document.getElementById("budgetInput").value = state.budget || "";
+
+    var total = state.expenses.reduce(function (sum, e) { return sum + (Number(e.amount) || 0); }, 0);
+    var remaining = (state.budget || 0) - total;
+    var pct = state.budget ? Math.min(100, Math.round((total / state.budget) * 100)) : 0;
+    var over = state.budget !== null && total > state.budget;
+
+    var badge = document.getElementById("statusBadge");
+    badge.textContent = over ? "予算超過" : "順調";
+    badge.className = "status-badge" + (over ? " over" : "");
+
+    var ramt = document.getElementById("remainingAmt");
+    ramt.textContent = yen(remaining);
+    ramt.className = "ramount" + (over ? " over" : "");
+
+    var pfill = document.getElementById("progressFill");
+    pfill.style.width = pct + "%";
+    pfill.className = "progress-fill" + (over ? " over" : "");
+    document.getElementById("usedAmt").textContent = "使用 " + yen(total);
+    document.getElementById("usedPct").textContent = pct + "%";
+
+    // breakdown
+    var byCat = {};
+    CATEGORIES.forEach(function (c) { byCat[c.key] = 0; });
+    state.expenses.forEach(function (e) { byCat[e.category] = (byCat[e.category] || 0) + (Number(e.amount) || 0); });
+    var breakdownCard = document.getElementById("breakdownCard");
+    var rowsEl = document.getElementById("breakdownRows");
+    var activeCats = CATEGORIES.filter(function (c) { return byCat[c.key] > 0; });
+    if (activeCats.length === 0) {
+      breakdownCard.style.display = "none";
+    } else {
+      breakdownCard.style.display = "block";
+      rowsEl.innerHTML = activeCats.map(function (c) {
+        return '<div class="breakdown-row"><span class="cat">' + c.label + '</span><span class="fill"></span><span class="amt">' + yen(byCat[c.key]) + '</span></div>';
+      }).join("");
+    }
+
+    renderCalendar(k);
+    renderExpenseList();
+  }
+
+  function renderCalendar(k) {
+    var awayDays = computeAwayDays(state.marks, firstOfMonthISO(k), lastOfMonthISO(k), state.carriedFromPrev);
+    var weeks = buildCalendarWeeks(state.cursor);
+
+    var departCount = 0, returnCount = 0;
+    Object.keys(state.marks).forEach(function (iso) {
+      var v = state.marks[iso];
+      if (v && v.type === "depart") departCount++;
+      if (v && v.type === "return") returnCount++;
+    });
+    document.getElementById("roundTrips").textContent = Math.min(departCount, returnCount);
+
+    var html = "";
+    weeks.forEach(function (week) {
+      var runs = [];
+      var runStart = null;
+      week.forEach(function (cell, ci) {
+        var away = cell && awayDays[cell.iso];
+        if (away && runStart === null) runStart = ci;
+        if ((!away || ci === 6) && runStart !== null) {
+          var runEnd = away ? ci : ci - 1;
+          runs.push({ start: runStart, end: runEnd });
+          runStart = null;
+        }
+      });
+
+      html += '<div class="cal-week">';
+      runs.forEach(function (r) {
+        var colStart = r.start + 1, colEnd = r.end + 2;
+        html += '<div class="band" style="grid-column:' + colStart + ' / ' + colEnd + ';grid-row:1;"></div>';
+      });
+      week.forEach(function (cell, ci) {
+        if (!cell) {
+          html += '<div style="grid-column:' + (ci + 1) + ';grid-row:1;"></div>';
+          return;
+        }
+        var mark = state.marks[cell.iso];
+        var isToday = cell.iso === todayISO();
+        var cls = "day-cell";
+        if (mark && mark.type === "depart") cls += " depart";
+        else if (mark && mark.type === "return") cls += " return";
+        else if (isToday) cls += " today";
+        html += '<button type="button" class="' + cls + '" style="grid-column:' + (ci + 1) + ';grid-row:1;" data-iso="' + cell.iso + '">';
+        html += '<span class="day-num">' + cell.day + '</span>';
+        if (mark) {
+          html += '<span class="day-amt ' + mark.type + '">' + yen(mark.amount) + '</span>';
+        }
+        html += '</button>';
+      });
+      html += '</div>';
+    });
+    document.getElementById("calWeeks").innerHTML = html;
+
+    // attach handlers (delegation would also work, but direct is fine here)
+    var buttons = document.querySelectorAll("#calWeeks .day-cell");
+    buttons.forEach(function (btn) {
+      var iso = btn.getAttribute("data-iso");
+      var pressTimer = null;
+      var longPressFired = false;
+      function startPress() {
+        longPressFired = false;
+        pressTimer = setTimeout(function () {
+          longPressFired = true;
+          if (state.marks[iso]) clearMark(iso);
+        }, 550);
+      }
+      function cancelPress() {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      }
+      btn.addEventListener("pointerdown", startPress);
+      btn.addEventListener("pointerup", cancelPress);
+      btn.addEventListener("pointerleave", cancelPress);
+      btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      btn.addEventListener("click", function () {
+        if (longPressFired) { longPressFired = false; return; }
+        handleDayTap(iso);
+      });
+    });
+  }
+
+  function renderExpenseList() {
+    var sorted = state.expenses.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+    document.getElementById("expenseCount").textContent = "この月の記録(" + state.expenses.length + "件)";
+    var el = document.getElementById("expenseRows");
+    if (sorted.length === 0) {
+      el.innerHTML = '<div class="expense-empty">まだ記録がありません。上のフォームから支出を追加してください。</div>';
+      return;
+    }
+    el.innerHTML = sorted.map(function (e) {
+      var dateShort = e.date.slice(5).replace("-", "/");
+      var catLabel = CATEGORY_LABEL[e.category] || e.category;
+      var tag = e.fixed ? '<span class="tag">固定費</span>' : "";
+      return '<div class="expense-row">' +
+        '<span class="edate">' + dateShort + '</span>' +
+        '<span class="echip">' + catLabel + '</span>' +
+        '<span class="ememo">' + escapeHtml(e.memo || "") + tag + '</span>' +
+        '<span class="eamt">' + yen(e.amount) + '</span>' +
+        '<button type="button" class="edel" data-id="' + e.id + '">🗑</button>' +
+        '</div>';
+    }).join("");
+    el.querySelectorAll(".edel").forEach(function (btn) {
+      btn.addEventListener("click", function () { removeExpense(btn.getAttribute("data-id")); });
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ---------- actions ----------
+  function commitBudget() {
+    var n = Number(document.getElementById("budgetInput").value);
+    var val = isFinite(n) && n >= 0 ? n : 0;
+    state.budget = val;
+    state.settings.defaultBudget = val;
+    saveSettings(state.settings);
+    persistMonth();
+    render();
+  }
+
+  function addExpense(e) {
+    e.preventDefault();
+    var date = document.getElementById("fDate").value || todayISO();
+    var category = document.getElementById("fCategory").value;
+    var amount = Number(document.getElementById("fAmount").value);
+    var memo = document.getElementById("fMemo").value.trim();
+    if (!isFinite(amount) || amount <= 0) return;
+    var entry = { id: newId(), date: date, category: category, amount: amount, memo: memo };
+    state.expenses = state.expenses.concat([entry]).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    persistMonth();
+    document.getElementById("fAmount").value = "";
+    document.getElementById("fMemo").value = "";
+    render();
+  }
+
+  function removeExpense(id) {
+    state.expenses = state.expenses.filter(function (e) { return e.id !== id; });
+    var linkedIso = Object.keys(state.marks).find(function (iso) {
+      return state.marks[iso] && state.marks[iso].expenseId === id;
+    });
+    if (linkedIso) delete state.marks[linkedIso];
+    persistMonth();
+    render();
+  }
+
+  function pendingDepartExists() { return endsWithUnresolvedDepart(state.marks); }
+
+  function handleDayTap(iso) {
+    var existing = state.marks[iso];
+    if (existing) {
+      openAmountEditor(iso);
+      return;
+    }
+    var type = pendingDepartExists() ? "return" : "depart";
+    var amount = CATEGORY_DEFAULT_AMOUNT["帰省"] || 0;
+    var entry = {
+      id: newId("cal-"),
+      date: iso,
+      category: "帰省",
+      amount: amount,
+      memo: type === "depart" ? "帰省(行き)" : "帰省(帰り)",
+      fromCalendar: true
+    };
+    if (amount > 0) state.expenses = state.expenses.concat([entry]);
+    state.marks[iso] = { type: type, amount: amount, expenseId: amount > 0 ? entry.id : null };
+    persistMonth();
+    render();
+  }
+
+  function clearMark(iso) {
+    var current = state.marks[iso];
+    if (!current) return;
+    if (current.expenseId) {
+      state.expenses = state.expenses.filter(function (e) { return e.id !== current.expenseId; });
+    }
+    delete state.marks[iso];
+    persistMonth();
+    render();
+  }
+
+  function openAmountEditor(iso) {
+    var m = state.marks[iso];
+    if (!m) return;
+    state.editingIso = iso;
+    document.getElementById("amtModalTitle").textContent = iso.slice(5).replace("-", "/") + " の金額";
+    document.getElementById("amtEditInput").value = m.amount;
+    document.getElementById("amtModal").classList.add("show");
+  }
+  function closeAmountEditor() {
+    state.editingIso = null;
+    document.getElementById("amtModal").classList.remove("show");
+  }
+  function saveAmountEdit() {
+    if (!state.editingIso) return;
+    var n = Number(document.getElementById("amtEditInput").value);
+    var amount = isFinite(n) && n >= 0 ? n : 0;
+    var m = state.marks[state.editingIso];
+    if (!m) { closeAmountEditor(); return; }
+    m.amount = amount;
+    state.expenses = state.expenses.map(function (e) {
+      return e.id === m.expenseId ? Object.assign({}, e, { amount: amount }) : e;
+    });
+    persistMonth();
+    closeAmountEditor();
+    render();
+  }
+
+  function reflectFixedNow() {
+    document.getElementById("syncMsg").textContent = "";
+    var k = monthKey(state.cursor);
+    var applied = applyFixedItems(state.settings, k, state.expenses, state.appliedFixedIds);
+    state.expenses = applied.nextExpenses;
+    state.appliedFixedIds = applied.nextAppliedFixedIds;
+    persistMonth();
+    document.getElementById("syncMsg").textContent = applied.addedCount > 0
+      ? "固定費を" + applied.addedCount + "件追加しました"
+      : "すべての固定費は反映済みです";
+    render();
+  }
+
+  // ---------- fixed items modal ----------
+  var fixedDraft = [];
+  function openFixedModal() {
+    fixedDraft = JSON.parse(JSON.stringify(state.settings.fixedItems));
+    renderFixedDraft();
+    document.getElementById("fixedModal").classList.add("show");
+  }
+  function closeFixedModal() { document.getElementById("fixedModal").classList.remove("show"); }
+  function renderFixedDraft() {
+    var el = document.getElementById("fixedItemsList");
+    el.innerHTML = fixedDraft.map(function (it, idx) {
+      var opts = CATEGORIES.map(function (c) {
+        return '<option value="' + c.key + '"' + (c.key === it.category ? " selected" : "") + '>' + c.label + '</option>';
+      }).join("");
+      return '<div class="fixed-item" data-idx="' + idx + '">' +
+        '<div class="fixed-item-row">' +
+        '<input type="text" class="fi-label" value="' + escapeHtml(it.label) + '" placeholder="項目名" />' +
+        '<button type="button" class="edel fi-remove">🗑</button>' +
+        '</div>' +
+        '<div class="fixed-item-row">' +
+        '<select class="fi-category">' + opts + '</select>' +
+        '<div class="amtwrap"><span>¥</span><input type="number" inputmode="numeric" min="0" class="fi-amount" value="' + it.amount + '" /></div>' +
+        '</div>' +
+        '</div>';
+    }).join("");
+
+    el.querySelectorAll(".fixed-item").forEach(function (row) {
+      var idx = Number(row.getAttribute("data-idx"));
+      row.querySelector(".fi-label").addEventListener("input", function (e) { fixedDraft[idx].label = e.target.value; });
+      row.querySelector(".fi-category").addEventListener("change", function (e) { fixedDraft[idx].category = e.target.value; });
+      row.querySelector(".fi-amount").addEventListener("input", function (e) { fixedDraft[idx].amount = e.target.value; });
+      row.querySelector(".fi-remove").addEventListener("click", function () {
+        fixedDraft.splice(idx, 1);
+        renderFixedDraft();
+      });
+    });
+  }
+  function addFixedDraftItem() {
+    fixedDraft.push({ id: newId("fx-"), label: "", category: CATEGORIES[0].key, amount: 0 });
+    renderFixedDraft();
+  }
+  function saveFixedItems() {
+    var cleaned = fixedDraft
+      .map(function (it) { return Object.assign({}, it, { amount: Number(it.amount) || 0, label: (it.label || "").trim() }); })
+      .filter(function (it) { return it.label.length > 0; });
+    state.settings.fixedItems = cleaned;
+    saveSettings(state.settings);
+    closeFixedModal();
+  }
+
+  // ---------- month navigation ----------
+  function shiftMonth(delta) {
+    state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth() + delta, 1);
+    document.getElementById("syncMsg").textContent = "";
+    loadMonth(monthKey(state.cursor));
+    render();
+  }
+
+  // ---------- init ----------
+  function init() {
+    document.getElementById("fDate").value = todayISO();
+    document.getElementById("fCategory").addEventListener("change", function (e) {
+      var def = CATEGORY_DEFAULT_AMOUNT[e.target.value];
+      if (def !== undefined) document.getElementById("fAmount").value = def;
+    });
+
+    document.getElementById("budgetInput").addEventListener("blur", commitBudget);
+    document.getElementById("budgetInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") e.target.blur();
+    });
+
+    document.getElementById("prevMonthBtn").addEventListener("click", function () { shiftMonth(-1); });
+    document.getElementById("nextMonthBtn").addEventListener("click", function () { shiftMonth(1); });
+    document.getElementById("reflectFixedBtn").addEventListener("click", reflectFixedNow);
+
+    document.getElementById("expenseForm").addEventListener("submit", addExpense);
+
+    document.getElementById("openFixedBtn").addEventListener("click", openFixedModal);
+    document.getElementById("closeFixedModal").addEventListener("click", closeFixedModal);
+    document.getElementById("addFixedItemBtn").addEventListener("click", addFixedDraftItem);
+    document.getElementById("saveFixedBtn").addEventListener("click", saveFixedItems);
+    document.getElementById("fixedModal").addEventListener("click", function (e) {
+      if (e.target === e.currentTarget) closeFixedModal();
+    });
+
+    document.getElementById("closeAmtModal").addEventListener("click", closeAmountEditor);
+    document.getElementById("saveAmtBtn").addEventListener("click", saveAmountEdit);
+    document.getElementById("amtEditInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") saveAmountEdit();
+    });
+    document.getElementById("amtModal").addEventListener("click", function (e) {
+      if (e.target === e.currentTarget) closeAmountEditor();
+    });
+
+    loadMonth(monthKey(state.cursor));
+    render();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
+</script>
+</body>
+</html>
