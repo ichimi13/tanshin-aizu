@@ -381,6 +381,18 @@
     });
     return Boolean(pending);
   }
+  function findUnresolvedDepartIso(marksObj) {
+    var entries = Object.keys(marksObj)
+      .filter(function (k) { return marksObj[k] && marksObj[k].type; })
+      .sort();
+    var pendingIso = null;
+    entries.forEach(function (iso) {
+      var v = marksObj[iso];
+      if (v.type === "depart") pendingIso = iso;
+      else if (v.type === "return") pendingIso = null;
+    });
+    return pendingIso;
+  }
 
   // ---------- storage (localStorage) ----------
   var storage = {
@@ -430,7 +442,8 @@
     marks: {},
     appliedFixedIds: [],
     carriedFromPrev: false,
-    editingIso: null
+    editingIso: null,
+    awaitingReturn: null
   };
 
   function applyFixedItems(settings, k, existingExpenses, existingAppliedIds) {
@@ -461,19 +474,25 @@
     var monthExpenses = [];
     var existingAppliedIds = [];
     var monthMarks = {};
+    var monthAwaiting = null;
     if (data) {
       monthBudget = typeof data.budget === "number" ? data.budget : state.settings.defaultBudget;
       monthExpenses = Array.isArray(data.expenses) ? data.expenses : [];
       existingAppliedIds = Array.isArray(data.appliedFixedIds) ? data.appliedFixedIds : [];
       monthMarks = data.marks && typeof data.marks === "object" ? data.marks : {};
+      monthAwaiting = typeof data.awaitingReturn === "string" ? data.awaitingReturn : null;
     }
     var applied = applyFixedItems(state.settings, k, monthExpenses, existingAppliedIds);
 
     var prevData = loadMonthRaw(prevMonthKeyOf(k));
     var prevCarried = false;
+    var inheritedAwaiting = null;
     if (prevData) {
       var prevMarks = prevData.marks && typeof prevData.marks === "object" ? prevData.marks : {};
       prevCarried = endsWithUnresolvedDepart(prevMarks);
+      if (prevCarried) {
+        inheritedAwaiting = typeof prevData.awaitingReturn === "string" ? prevData.awaitingReturn : findUnresolvedDepartIso(prevMarks);
+      }
     }
 
     state.budget = monthBudget;
@@ -481,15 +500,16 @@
     state.appliedFixedIds = applied.nextAppliedFixedIds;
     state.marks = monthMarks;
     state.carriedFromPrev = prevCarried;
+    state.awaitingReturn = monthAwaiting || inheritedAwaiting || null;
 
     if (!data || applied.addedCount > 0) {
-      saveMonth(k, { budget: monthBudget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks });
+      saveMonth(k, { budget: monthBudget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks, awaitingReturn: state.awaitingReturn });
     }
   }
 
   function persistMonth() {
     var k = monthKey(state.cursor);
-    saveMonth(k, { budget: state.budget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks });
+    saveMonth(k, { budget: state.budget, expenses: state.expenses, appliedFixedIds: state.appliedFixedIds, marks: state.marks, awaitingReturn: state.awaitingReturn });
     hideError();
   }
 
@@ -685,16 +705,18 @@
   }
 
   function removeExpense(id) {
-    state.expenses = state.expenses.filter(function (e) { return e.id !== id; });
     var linkedIso = Object.keys(state.marks).find(function (iso) {
       return state.marks[iso] && state.marks[iso].expenseId === id;
     });
-    if (linkedIso) delete state.marks[linkedIso];
+    if (linkedIso) {
+      // clearMark also removes the linked expense and fixes awaitingReturn
+      clearMark(linkedIso);
+      return;
+    }
+    state.expenses = state.expenses.filter(function (e) { return e.id !== id; });
     persistMonth();
     render();
   }
-
-  function pendingDepartExists() { return endsWithUnresolvedDepart(state.marks); }
 
   function handleDayTap(iso) {
     var existing = state.marks[iso];
@@ -702,7 +724,7 @@
       openAmountEditor(iso);
       return;
     }
-    var type = pendingDepartExists() ? "return" : "depart";
+    var type = state.awaitingReturn ? "return" : "depart";
     var amount = CATEGORY_DEFAULT_AMOUNT["帰省"] || 0;
     var entry = {
       id: newId("cal-"),
@@ -713,7 +735,31 @@
       fromCalendar: true
     };
     if (amount > 0) state.expenses = state.expenses.concat([entry]);
-    state.marks[iso] = { type: type, amount: amount, expenseId: amount > 0 ? entry.id : null };
+
+    if (type === "depart") {
+      state.marks[iso] = { type: "depart", amount: amount, expenseId: amount > 0 ? entry.id : null, pairedIso: null };
+      state.awaitingReturn = iso;
+    } else {
+      var departIso = state.awaitingReturn;
+      state.marks[iso] = { type: "return", amount: amount, expenseId: amount > 0 ? entry.id : null, pairedIso: departIso };
+      if (state.marks[departIso]) {
+        state.marks[departIso] = Object.assign({}, state.marks[departIso], { pairedIso: iso });
+      } else if (departIso) {
+        // the depart lives in a different month's record; patch it there directly
+        var departMonthKey = departIso.slice(0, 7);
+        var otherData = loadMonthRaw(departMonthKey);
+        if (otherData) {
+          var otherMarks = otherData.marks && typeof otherData.marks === "object" ? otherData.marks : {};
+          if (otherMarks[departIso]) {
+            otherMarks[departIso] = Object.assign({}, otherMarks[departIso], { pairedIso: iso });
+          }
+          otherData.marks = otherMarks;
+          otherData.awaitingReturn = null;
+          saveMonth(departMonthKey, otherData);
+        }
+      }
+      state.awaitingReturn = null;
+    }
     persistMonth();
     render();
   }
@@ -723,6 +769,39 @@
     if (!current) return;
     if (current.expenseId) {
       state.expenses = state.expenses.filter(function (e) { return e.id !== current.expenseId; });
+    }
+    if (current.type === "depart") {
+      if (state.awaitingReturn === iso) {
+        state.awaitingReturn = null;
+      } else if (current.pairedIso && state.marks[current.pairedIso]) {
+        // this depart already had a return; unlink it so deleting that
+        // return later doesn't try to re-open a depart that no longer exists
+        state.marks[current.pairedIso] = Object.assign({}, state.marks[current.pairedIso], { pairedIso: null });
+      }
+    } else if (current.type === "return") {
+      if (current.pairedIso && state.awaitingReturn === null) {
+        var thisMonthKey = monthKey(state.cursor);
+        var departMonthKey2 = current.pairedIso.slice(0, 7);
+        if (state.marks[current.pairedIso]) {
+          // paired depart is in this same month
+          state.awaitingReturn = current.pairedIso;
+          state.marks[current.pairedIso] = Object.assign({}, state.marks[current.pairedIso], { pairedIso: null });
+        } else if (departMonthKey2 !== thisMonthKey) {
+          // paired depart lives in a different month's record; patch it there
+          var otherData2 = loadMonthRaw(departMonthKey2);
+          if (otherData2) {
+            var otherMarks2 = otherData2.marks && typeof otherData2.marks === "object" ? otherData2.marks : {};
+            if (otherMarks2[current.pairedIso]) {
+              otherMarks2[current.pairedIso] = Object.assign({}, otherMarks2[current.pairedIso], { pairedIso: null });
+            }
+            otherData2.marks = otherMarks2;
+            otherData2.awaitingReturn = current.pairedIso;
+            saveMonth(departMonthKey2, otherData2);
+          }
+          // so an immediate re-tap in this later month also works without a reload
+          state.awaitingReturn = current.pairedIso;
+        }
+      }
     }
     delete state.marks[iso];
     persistMonth();
